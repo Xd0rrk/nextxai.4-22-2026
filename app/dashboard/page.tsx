@@ -25,7 +25,7 @@ const presets = [
 export default function DashboardOverview() {
   const { data: userData, isLoading } = useUserData();
   
-  const credits = userData ? (userData.generation_limit - userData.generation_count) : 0;
+  const credits = userData ? Math.max(0, (userData.credits_limit ?? 0) - (userData.credits_used ?? 0)) : 0;
 
   return (
     <div className="p-8 pb-20 relative">

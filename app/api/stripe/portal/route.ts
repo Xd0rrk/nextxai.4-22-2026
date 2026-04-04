@@ -23,14 +23,25 @@ export async function POST(req: Request) {
 
     const userEmail = session.user.email;
 
-    // Retrieve stripe_customer_id
-    const { data: profile } = await supabaseAdmin
-      .from('user_subscriptions')
-      .select('stripe_customer_id')
+    // Find user profile
+    const { data: userProfile } = await supabaseAdmin
+      .from('user_profiles')
+      .select('id')
       .eq('email', userEmail)
       .single();
 
-    if (!profile?.stripe_customer_id) {
+    if (!userProfile) {
+      return NextResponse.json({ error: 'User profile not found' }, { status: 404 });
+    }
+
+    // Get stripe_customer_id via user_id
+    const { data: sub } = await supabaseAdmin
+      .from('user_subscriptions')
+      .select('stripe_customer_id')
+      .eq('user_id', userProfile.id)
+      .single();
+
+    if (!sub?.stripe_customer_id) {
       return NextResponse.json(
         { error: 'No active Stripe customer found. Please subscribe to a plan first.' },
         { status: 400 }
@@ -39,14 +50,13 @@ export async function POST(req: Request) {
 
     const origin = req.headers.get('origin') || process.env.NEXTAUTH_URL;
 
-    // Create a customer portal session
     const portalSession = await stripe.billingPortal.sessions.create({
-      customer: profile.stripe_customer_id,
+      customer: sub.stripe_customer_id,
       return_url: `${origin}/dashboard/billing`,
     });
 
     return NextResponse.json({ url: portalSession.url });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Stripe Portal Error:', error);
     return NextResponse.json(
       { error: 'Failed to create customer portal session.' },

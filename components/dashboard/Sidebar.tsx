@@ -9,7 +9,9 @@ import {
   CreditCard,
   LogOut,
   Zap,
+  Sparkles,
 } from 'lucide-react';
+import { useUserData } from '@/lib/hooks/use-user-data';
 import { useSession, signOut } from 'next-auth/react';
 
 interface SidebarProps {
@@ -20,6 +22,7 @@ interface SidebarProps {
 
 const navigation = [
   { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Generate', href: '/dashboard/generate', icon: Sparkles },
   { name: 'Gallery', href: '/dashboard/gallery', icon: Images },
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
   { name: 'Billing', href: '/dashboard/billing', icon: CreditCard },
@@ -28,6 +31,7 @@ const navigation = [
 export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const { data: userData } = useUserData();
 
   return (
     <div className={`flex h-full flex-col bg-[#030303]/95 backdrop-blur-xl border-r border-white/10 transition-all duration-300 ${collapsed ? 'w-[68px]' : 'w-[240px]'}`}>
@@ -104,8 +108,10 @@ export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: 
               <h3 className="text-sm font-medium text-white/90">Credits</h3>
             </div>
             <div className="flex items-end gap-1 mb-3">
-              <span className="text-2xl font-display font-medium text-white">45</span>
-              <span className="text-xs text-white/40 mb-1">/ 100</span>
+              <span className="text-2xl font-display font-medium text-white">
+                {userData ? Math.max(0, (userData.credits_limit ?? 0) - (userData.credits_used ?? 0)) : '—'}
+              </span>
+              <span className="text-xs text-white/40 mb-1">/ {userData?.credits_limit ?? 0}</span>
             </div>
             <Link
               href="/dashboard/billing"

@@ -7,9 +7,10 @@ export interface UserSubscription {
   status: string;
   current_period_start?: string;
   current_period_end?: string;
-  generation_count: number;
-  generation_limit: number;
+  credits_used: number;
+  credits_limit: number;
   cancel_at_period_end?: boolean;
+  stripe_customer_id?: string;
 }
 
 export function useUserData() {
