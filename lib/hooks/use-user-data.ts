@@ -1,0 +1,28 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+
+export interface UserSubscription {
+  plan: string;
+  status: string;
+  current_period_start?: string;
+  current_period_end?: string;
+  generation_count: number;
+  generation_limit: number;
+  cancel_at_period_end?: boolean;
+}
+
+export function useUserData() {
+  return useQuery<UserSubscription>({
+    queryKey: ['user', 'subscription'],
+    queryFn: async () => {
+      const response = await fetch('/api/user/subscription');
+      if (!response.ok) {
+        throw new Error('Failed to fetch user data');
+      }
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    retry: 1,
+  });
+}
