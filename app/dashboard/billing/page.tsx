@@ -4,6 +4,7 @@ import { Check, CreditCard, Zap, Plus, Sparkles } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import { useUserData } from '@/lib/hooks/use-user-data';
 import { useSearchParams } from 'next/navigation';
+import { authFetch } from '@/lib/auth-fetch';
 
 // ─── Plan §9.2: Subscription Tiers ───────────────────────────────────────────
 const PLANS = [
@@ -85,9 +86,8 @@ function BillingContent() {
   const handleCheckout = async (priceId: string) => {
     try {
       setIsActionLoading(priceId);
-      const res = await fetch('/api/stripe/checkout', {
+      const res = await authFetch('/api/stripe/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ priceId }),
       });
       const data = await res.json();
@@ -106,7 +106,7 @@ function BillingContent() {
   const handleManageBilling = async () => {
     try {
       setIsActionLoading('portal');
-      const res = await fetch('/api/stripe/portal', { method: 'POST' });
+      const res = await authFetch('/api/stripe/portal', { method: 'POST' });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
@@ -123,9 +123,8 @@ function BillingContent() {
   const handleAddonPurchase = async (addonId: string) => {
     try {
       setIsActionLoading(addonId);
-      const res = await fetch('/api/credits/addons', {
+      const res = await authFetch('/api/credits/addons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ addonId }),
       });
       const data = await res.json();

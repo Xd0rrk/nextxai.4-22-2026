@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { 
   Upload, Sparkles, Zap, ArrowRight, X, ChevronDown,
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useUserData } from '@/lib/hooks/use-user-data';
 import { useQueryClient } from '@tanstack/react-query';
+import { authFetch } from '@/lib/auth-fetch';
 
 // ─── Preset Data ────────────────────────────────────────────────────────────
 const PRESETS = [
@@ -45,8 +47,17 @@ const RESOLUTIONS = [
 type GenerationStatus = 'idle' | 'generating' | 'completed' | 'failed';
 
 export default function GeneratePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-white/40">Loading generator...</div>}>
+      <GenerateContent />
+    </Suspense>
+  );
+}
+
+function GenerateContent() {
   const { data: userData } = useUserData();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [selectedPreset, setSelectedPreset] = useState<typeof PRESETS[0] | null>(null);
@@ -60,6 +71,15 @@ export default function GeneratePage() {
   const [generationId, setGenerationId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Parse preset from URL
+  useEffect(() => {
+    const presetName = searchParams.get('preset');
+    if (presetName) {
+      const match = PRESETS.find(p => p.name === presetName || p.id === presetName);
+      if (match) setSelectedPreset(match);
+    }
+  }, [searchParams]);
 
   const isPaidUser = userData?.plan !== 'free' && userData?.plan !== undefined;
   const creditsRemaining = isPaidUser 
@@ -94,7 +114,7 @@ export default function GeneratePage() {
     if (pollRef.current) clearInterval(pollRef.current);
     pollRef.current = setInterval(async () => {
       try {
-        const res = await fetch(`/api/generate/status/${genId}`);
+        const res = await authFetch(`/api/generate/status/${genId}`);
         const data = await res.json();
         if (data.status === 'completed') {
           clearInterval(pollRef.current!);
@@ -127,9 +147,8 @@ export default function GeneratePage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/generate', {
+      const res = await authFetch('/api/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: uploadedImage,
           preset: selectedPreset.name,

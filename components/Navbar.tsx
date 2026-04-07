@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, LogOut, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { useSession, signOut } from 'next-auth/react';
+import { useAuth } from '@/lib/hooks/useAuth';
 
 const navLinks = [
   { href: '#pricing', label: 'Pricing' },
@@ -14,7 +14,7 @@ const navLinks = [
 export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const { status } = useSession();
+  const { user, isLoading, signOut } = useAuth();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-[#030303]/80 backdrop-blur-md border-b border-white/5">
@@ -49,7 +49,7 @@ export function Navbar() {
 
         {/* Right Actions */}
         <div className="hidden md:flex items-center gap-3">
-          {status === 'authenticated' ? (
+          {!isLoading && user ? (
             <div className="flex items-center gap-4">
               <Link
                 href="/dashboard"
@@ -108,7 +108,7 @@ export function Navbar() {
             </Link>
           ))}
           <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
-            {status === 'authenticated' ? (
+            {!isLoading && user ? (
               <>
                 <Link
                   href="/dashboard"
@@ -118,7 +118,7 @@ export function Navbar() {
                   Dashboard
                 </Link>
                 <button
-                  onClick={() => signOut()}
+                  onClick={() => { signOut(); setOpen(false); }}
                   className="text-center px-4 py-2 bg-white/5 text-white/80 rounded-full text-sm font-medium no-underline"
                 >
                   Sign out

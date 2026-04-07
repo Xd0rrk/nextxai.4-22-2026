@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { authFetch } from '@/lib/auth-fetch';
 
 export interface UserSubscription {
   plan: string;
@@ -17,7 +18,7 @@ export function useUserData() {
   return useQuery<UserSubscription>({
     queryKey: ['user', 'subscription'],
     queryFn: async () => {
-      const response = await fetch('/api/user/subscription');
+      const response = await authFetch('/api/user/subscription');
       if (!response.ok) {
         throw new Error('Failed to fetch user data');
       }

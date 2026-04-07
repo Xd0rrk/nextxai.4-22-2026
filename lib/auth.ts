@@ -1,75 +1,18 @@
-import { NextAuthOptions } from 'next-auth';
-import GoogleProvider from 'next-auth/providers/google';
-import CredentialsProvider from 'next-auth/providers/credentials';
-import { supabase } from '@/lib/supabase';
+/**
+ * lib/auth.ts — DEPRECATED
+ *
+ * This file previously contained the NextAuth configuration.
+ * Authentication has been migrated to native Supabase Auth (localStorage-based)
+ * as defined in AUTH_PLAN.md.
+ *
+ * All auth logic is now handled by:
+ *   - lib/supabase.ts        — Supabase client (PKCE, localStorage session)
+ *   - lib/auth/service.ts    — Auth actions (signIn, signUp, signOut, resetPassword)
+ *   - components/AuthProvider.tsx — Global React context for user/session state
+ *   - lib/hooks/useAuth.ts   — Hook to consume auth context in components
+ *
+ * The next-auth package is no longer used for authentication.
+ * It may be removed from package.json when convenient.
+ */
 
-export const authOptions: NextAuthOptions = {
-  providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    }),
-    CredentialsProvider({
-      id: 'skip',
-      name: 'Skip (Dev only)',
-      credentials: {},
-      async authorize() {
-        if (process.env.NODE_ENV !== 'development') {
-          return null;
-        }
-
-        const devUser = {
-          id: 'dev-user-id',
-          name: 'Developer Mode',
-          email: 'dev@nextxai.local',
-          image: null,
-        };
-
-        const { error } = await supabase
-          .from('user_profiles')
-          .upsert({
-            id: devUser.id,
-            display_name: devUser.name,
-            email: devUser.email,
-          });
-
-        if (error) {
-          console.error('Supabase upsert error in dev mode:', error);
-        }
-
-        return devUser;
-      },
-    }),
-  ],
-  pages: {
-    signIn: '/login',
-  },
-  callbacks: {
-    async signIn({ user, account, profile }) {
-      if (account?.provider === 'google' && profile?.email) {
-        const { error } = await supabase
-          .from('user_profiles')
-          .upsert({
-            id: user.id,
-            display_name: user.name || profile.name || '',
-            email: profile.email,
-            avatar_url: (profile as any).image || user.image || '',
-            updated_at: new Date().toISOString(),
-          });
-
-        if (error) {
-          console.error('Error syncing user profile with Supabase:', error);
-          return false;
-        }
-      }
-      return true;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        (session.user as any).id = token.sub;
-      }
-      return session;
-    },
-  },
-  secret: process.env.NEXTAUTH_SECRET,
-};
+export {};

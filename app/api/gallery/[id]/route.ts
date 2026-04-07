@@ -1,13 +1,6 @@
-import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { createClient } from '@supabase/supabase-js';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser, supabaseAdmin } from '@/lib/supabase-admin';
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { authOptions } from '@/lib/auth';
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
 
 const r2 = new S3Client({
   region: 'auto',
@@ -19,32 +12,22 @@ const r2 = new S3Client({
 });
 
 export async function DELETE(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    const user = await getAuthUser(req);
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data: profile } = await supabaseAdmin
-      .from('user_profiles')
-      .select('id')
-      .eq('email', session.user.email)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Verify ownership and get R2 path
+    // Verify ownership and get R2 path — RLS also enforces this on the DB side
     const { data: gen } = await supabaseAdmin
       .from('generations')
       .select('id, r2_generated_path, user_id')
       .eq('id', id)
-      .eq('user_id', profile.id)
+      .eq('user_id', user.id)
       .single();
 
     if (!gen) {

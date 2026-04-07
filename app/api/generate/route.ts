@@ -1,14 +1,6 @@
-import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { createClient } from '@supabase/supabase-js';
-import { S3Client, PutObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
-import { authOptions } from '@/lib/auth';
-
-// ─── Clients ────────────────────────────────────────────────────────────────
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser, supabaseAdmin } from '@/lib/supabase-admin';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
 const r2 = new S3Client({
   region: 'auto',
@@ -105,15 +97,16 @@ async function checkSoftThrottle(userId: string): Promise<boolean> {
   return (count ?? 0) > 10;
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const startTime = Date.now();
 
   try {
     // ── Auth ───────────────────────────────────────────────────────────────
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    const user = await getAuthUser(req);
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const userId = user.id;
 
     // ── Parse request ──────────────────────────────────────────────────────
     const { imageBase64, preset, resolution, prompt } = await req.json();
@@ -126,18 +119,6 @@ export async function POST(req: Request) {
     const qualityLevel = targetResolution === '4096x4096' ? 'ultra'
       : targetResolution === '2048x2048' ? 'hd'
       : 'standard';
-
-    // ── Get user profile ───────────────────────────────────────────────────
-    const { data: userProfile } = await supabaseAdmin
-      .from('user_profiles')
-      .select('id')
-      .eq('email', session.user.email)
-      .single();
-
-    if (!userProfile) {
-      return NextResponse.json({ error: 'User profile not found' }, { status: 404 });
-    }
-    const userId = userProfile.id;
 
     // ── Select model ───────────────────────────────────────────────────────
     const model = selectModel(preset, qualityLevel);

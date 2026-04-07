@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useUserData } from '@/lib/hooks/use-user-data';
-import { useSession, signOut } from 'next-auth/react';
+import { useAuth } from '@/lib/hooks/useAuth';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -30,7 +30,7 @@ const navigation = [
 
 export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { user, signOut } = useAuth();
   const { data: userData } = useUserData();
 
   return (
@@ -127,16 +127,16 @@ export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: 
       <div className={`p-4 flex items-center ${collapsed ? 'justify-center border-t border-white/5 flex-col gap-4' : 'justify-between border-t border-white/5'}`}>
         <div className="flex items-center gap-3 overflow-hidden">
           <div className="h-8 w-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30 text-sm font-medium">
-            {session?.user?.name?.charAt(0).toUpperCase() || 'U'}
+            {(user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'U').charAt(0).toUpperCase()}
           </div>
           {!collapsed && (
             <div className="truncate text-sm text-white/80 font-medium">
-              {session?.user?.name || 'User'}
+              {user?.user_metadata?.full_name || user?.email || 'User'}
             </div>
           )}
         </div>
         <button
-          onClick={() => signOut({ callbackUrl: '/' })}
+          onClick={() => signOut()}
           className={`text-white/40 hover:text-red-400 transition-colors ${collapsed ? 'p-1' : 'p-2'}`}
           title="Sign out"
         >

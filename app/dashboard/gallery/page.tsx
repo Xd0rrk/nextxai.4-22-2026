@@ -4,6 +4,7 @@ import { Download, Trash2, Maximize2, Zap, Share2, RefreshCw, ImageOff } from 'l
 import Image from 'next/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { authFetch } from '@/lib/auth-fetch';
 
 interface Generation {
   id: string;
@@ -31,7 +32,7 @@ export default function GalleryPage() {
     queryKey: ['gallery', sortOrder, filterTab],
     queryFn: async () => {
       const params = new URLSearchParams({ sort: sortOrder, filter: filterTab });
-      const res = await fetch(`/api/gallery?${params}`);
+      const res = await authFetch(`/api/gallery?${params}`);
       if (!res.ok) throw new Error('Failed to fetch gallery');
       return res.json();
     },
@@ -42,7 +43,7 @@ export default function GalleryPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this generation? This cannot be undone.')) return;
     try {
-      await fetch(`/api/gallery/${id}`, { method: 'DELETE' });
+      await authFetch(`/api/gallery/${id}`, { method: 'DELETE' });
       queryClient.invalidateQueries({ queryKey: ['gallery'] });
     } catch (_) {}
   };

@@ -26,6 +26,12 @@ const PLAN_MAP: Record<string, { name: string; credits: number }> = {
   [process.env.STRIPE_PRICE_ULTIMATE || 'price_ultimate']: { name: 'ultimate', credits: 700 },
 };
 
+const ADDON_MAP: Record<string, number> = {
+  [process.env.STRIPE_PRICE_ADDON_100 || 'price_addon_100']: 100,
+  [process.env.STRIPE_PRICE_ADDON_250 || 'price_addon_250']: 250,
+  [process.env.STRIPE_PRICE_ADDON_500 || 'price_addon_500']: 500,
+};
+
 function getPlanDetails(priceId: string): { name: string; credits: number } {
   return PLAN_MAP[priceId] ?? { name: 'starter', credits: 80 };
 }
@@ -73,6 +79,33 @@ export async function POST(req: Request) {
               updated_at: new Date().toISOString(),
             })
             .eq('stripe_customer_id', customerId);
+        } else if (session.mode === 'payment' && session.payment_status === 'paid') {
+          const customerId = session.customer as string;
+          
+          // Get the line items to find which addon was purchased
+          const lineItems = await stripe.checkout.sessions.listLineItems(session.id);
+          const priceId = lineItems.data[0]?.price?.id;
+          
+          if (priceId && ADDON_MAP[priceId]) {
+            const addedCredits = ADDON_MAP[priceId];
+            
+            // Get current user_subscriptions to increment credits_limit
+            const { data: subData } = await supabaseAdmin
+              .from('user_subscriptions')
+              .select('credits_limit')
+              .eq('stripe_customer_id', customerId)
+              .single();
+              
+            if (subData) {
+              await supabaseAdmin
+                .from('user_subscriptions')
+                .update({
+                  credits_limit: subData.credits_limit + addedCredits,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('stripe_customer_id', customerId);
+            }
+          }
         }
         break;
       }

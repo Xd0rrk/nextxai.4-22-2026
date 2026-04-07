@@ -1,20 +1,13 @@
-import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser, supabaseAdmin } from '@/lib/supabase-admin';
 import Stripe from 'stripe';
-import { createClient } from '@supabase/supabase-js';
-import { authOptions } from '@/lib/auth';
 
 // @ts-ignore
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2023-10-16' as any,
 });
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
-
-// ─── Plan §9.3: Credit Add-on Packages ───────────────────────────────────────
+// ─── Plan §9.3: Credit Add-on Packages ────────────────────────────────────────
 const ADDON_PACKAGES = [
   {
     id: 'addon_100',
@@ -39,16 +32,16 @@ const ADDON_PACKAGES = [
   },
 ];
 
-// GET: List available addon packages
+// GET: List available addon packages (public — no auth needed)
 export async function GET() {
   return NextResponse.json({ addons: ADDON_PACKAGES });
 }
 
 // POST: Purchase a credit add-on
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
+    const user = await getAuthUser(req);
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -59,21 +52,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid addon package' }, { status: 400 });
     }
 
-    // Get user profile and subscription
-    const { data: userProfile } = await supabaseAdmin
-      .from('user_profiles')
-      .select('id')
-      .eq('email', session.user.email)
-      .single();
-
-    if (!userProfile) {
-      return NextResponse.json({ error: 'User profile not found' }, { status: 404 });
-    }
-
     const { data: sub } = await supabaseAdmin
       .from('user_subscriptions')
       .select('stripe_customer_id, status, plan')
-      .eq('user_id', userProfile.id)
+      .eq('user_id', user.id)
       .single();
 
     // Only paid users can buy add-ons
@@ -91,9 +73,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const origin = req.headers.get('origin') || process.env.NEXTAUTH_URL;
+    const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL;
 
-    // Create a one-time payment checkout session for the add-on
     const checkoutSession = await stripe.checkout.sessions.create({
       customer: sub.stripe_customer_id,
       mode: 'payment',
@@ -102,7 +83,7 @@ export async function POST(req: Request) {
       success_url: `${origin}/dashboard/billing?addon_success=true&credits=${addon.credits}`,
       cancel_url: `${origin}/dashboard/billing?addon_canceled=true`,
       metadata: {
-        supabase_user_id: userProfile.id,
+        supabase_user_id: user.id,
         addon_credits: addon.credits.toString(),
         addon_id: addonId,
       },
