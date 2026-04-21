@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 
 const navLinks = [
-  { href: '#pricing', label: 'Pricing' },
+  { href: '/pricing', label: 'Pricing' },
   { href: '#about', label: 'About' },
 ];
 

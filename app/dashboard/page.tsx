@@ -57,7 +57,7 @@ export default function DashboardOverview() {
           <h2 className="text-xl font-medium">Style Presets</h2>
           <span className="px-2.5 py-0.5 bg-white/5 border border-white/10 rounded-full text-xs text-white/50">22</span>
         </div>
-        <Link href="/dashboard/generate" className="flex items-center gap-1 text-emerald-400 text-sm font-medium hover:text-emerald-300 transition-colors">
+        <Link href="/dashboard/presets" className="flex items-center gap-1 text-emerald-400 text-sm font-medium hover:text-emerald-300 transition-colors">
           View All <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
@@ -67,7 +67,7 @@ export default function DashboardOverview() {
         {presets.map((preset) => (
           <Link 
             key={preset.id}
-            href={`/dashboard/generate?preset=${preset.name}`}
+            href={`/dashboard/presets/${preset.id}`}
             className="group relative rounded-2xl overflow-hidden break-inside-avoid shadow-lg border border-white/10 bg-black cursor-pointer block"
             style={{ aspectRatio: preset.aspect }}
           >

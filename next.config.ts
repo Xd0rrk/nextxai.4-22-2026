@@ -5,6 +5,21 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  async redirects() {
+    return [
+      // Redirect all /dashboard/generate/* to /dashboard/presets
+      {
+        source: '/dashboard/generate',
+        destination: '/dashboard/presets',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/generate/:path*',
+        destination: '/dashboard/presets',
+        permanent: true,
+      },
+    ];
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -15,13 +30,27 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'picsum.photos',
         port: '',
-        pathname: '/**', // This allows any path under the hostname
+        pathname: '/**',
       },
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
         port: '',
-        pathname: '/**', // This allows any path under the hostname
+        pathname: '/**',
+      },
+      // Cloudflare R2 — generated output images
+      {
+        protocol: 'https',
+        hostname: 'pub-f85f305701ab442f82f6c6ebc1c4d3e5.r2.dev',
+        port: '',
+        pathname: '/**',
+      },
+      // Wildcard for any R2 public bucket (covers r2.dev subdomains)
+      {
+        protocol: 'https',
+        hostname: '*.r2.dev',
+        port: '',
+        pathname: '/**',
       },
     ],
   },

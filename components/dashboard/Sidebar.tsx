@@ -9,7 +9,7 @@ import {
   CreditCard,
   LogOut,
   Zap,
-  Sparkles,
+  Layers,
 } from 'lucide-react';
 import { useUserData } from '@/lib/hooks/use-user-data';
 import { useAuth } from '@/lib/hooks/useAuth';
@@ -21,11 +21,11 @@ interface SidebarProps {
 }
 
 const navigation = [
-  { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Generate', href: '/dashboard/generate', icon: Sparkles },
-  { name: 'Gallery', href: '/dashboard/gallery', icon: Images },
-  { name: 'Settings', href: '/dashboard/settings', icon: Settings },
-  { name: 'Billing', href: '/dashboard/billing', icon: CreditCard },
+  { name: 'Overview', href: '/dashboard',         icon: LayoutDashboard, exact: true  },
+  { name: 'Presets',  href: '/dashboard/presets', icon: Layers,          exact: false },
+  { name: 'Gallery',  href: '/dashboard/gallery', icon: Images,          exact: false },
+  { name: 'Settings', href: '/dashboard/settings', icon: Settings,        exact: false },
+  { name: 'Billing',  href: '/dashboard/billing',  icon: CreditCard,      exact: false },
 ];
 
 export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: SidebarProps) {
@@ -59,7 +59,7 @@ export function Sidebar({ collapsed = false, onToggleCollapse, onMobileClose }: 
       {/* Navigation */}
       <div className={`flex flex-1 flex-col overflow-y-auto py-6 space-y-1 ${collapsed ? 'px-3' : 'px-4'}`}>
         {navigation.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
           return (
             <Link
               key={item.name}
