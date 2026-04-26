@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowRight, AlertCircle, Crown, Search, RefreshCw, Layers } from 'lucide-react';
+import { ArrowRight, AlertCircle, Crown, Search, RefreshCw, Layers, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { authFetch } from '@/lib/auth-fetch';

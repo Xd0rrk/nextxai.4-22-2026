@@ -97,11 +97,16 @@ export async function callGoogleAI(
 
   let res: Response;
   try {
+    // VULN-01 FIX: API key in header, never in URL query parameter.
+    // x-goog-api-key is the Google-supported header for this API.
     res = await fetch(
-      `${GEMINI_BASE_URL}/${apiModelString}:generateContent?key=${apiKey}`,
+      `${GEMINI_BASE_URL}/${apiModelString}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey, // Never in URL — prevents log exposure
+        },
         body: JSON.stringify(requestBody),
       }
     );
@@ -202,11 +207,15 @@ export async function callGeminiFlash(
 
   let res: Response;
   try {
+    // VULN-01 FIX: API key in header, never in URL query parameter.
     res = await fetch(
-      `${GEMINI_BASE_URL}/gemini-flash-latest:generateContent?key=${apiKey}`,
+      `${GEMINI_BASE_URL}/gemini-flash-latest:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey, // Never in URL — prevents log exposure
+        },
         body: JSON.stringify(requestBody),
       }
     );

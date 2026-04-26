@@ -1,100 +1,100 @@
 /**
- * ─── model-router.ts ─────────────────────────────────────────────────────────
+ * ─── lib/ai-clients/model-router.ts ──────────────────────────────────────────
  *
- * Central model router for NexTxAi.
- * This is the ONLY function called from route.ts for AI execution.
+ * Central model router for NexTxAi — fully refactored to use the registry
+ * pattern (ARCH-01 / ARCH-02).
  *
- * Routing logic:
- *   1. Tries preferred model first.
- *   2. On failure, walks fallback_models[] in order.
- *   3. Dispatches to the correct provider client based on model ID set.
- *   4. Records which model was actually used (modelUsed) for the DB audit trail.
+ * FLAW-02 FIX: preferred_model is always removed from the fallback list before
+ *              iteration, preventing the guaranteed double-failure bug.
+ *
+ * CONCERN-02 FIX: Every fallback event emits a structured warning log so the
+ *                 ops team has visibility into fallback frequency.
+ *
+ * VULN-05 FIX: userInstruction is built from validated allowlist values only
+ *              (aspectLabel + qualityLabel come from validateAndResolveResolution).
  */
 
-import { callGoogleAI, GoogleClientInput } from './google-client';
-import { GOOGLE_MODEL_IDS } from '../constants/pricing';
-import { RESOLUTIONS, ResolutionLevel, AspectRatio } from '../constants/resolutions';
+import { getModelClient, isModelRegistered } from './model-registry';
+import type { AIModelInput, AIModelOutput } from './types';
+import type { ValidatedResolution } from '../constants/resolutionMatrix';
 
 export type RouterInput = {
-  preferredModel: string;
-  fallbackModels: string[];
-  systemPrompt: string;
-  aspectRatio: AspectRatio;
-  resolution: ResolutionLevel;
-  referenceImageBase64: string;
+  preferredModel:         string;
+  fallbackModels:         string[];
+  systemPrompt:           string;
+  resolution:             ValidatedResolution;  // already validated — safe for interpolation
+  referenceImageBase64:   string;
   referenceImageMimeType: string;
 };
 
-export type RouterOutput = {
-  imageBase64: string;
-  mimeType: string;
-  modelUsed: string;  // record this in the generations table
-};
+export type RouterOutput = AIModelOutput;
 
+/**
+ * Route a generation request through the model registry.
+ * Tries preferred model first, then deduped fallbacks in order.
+ *
+ * FLAW-02: The preferred model is explicitly excluded from the fallback list
+ * to prevent calling the same (already-failed) model twice.
+ */
 export async function routeToModel(input: RouterInput): Promise<RouterOutput> {
-  const dims = RESOLUTIONS[input.resolution]?.[input.aspectRatio];
-  if (!dims) {
-    throw new Error(
-      `Invalid resolution/aspect ratio combination: ${input.resolution} / ${input.aspectRatio}`
-    );
-  }
+  const { resolution } = input;
 
-  const candidates = [input.preferredModel, ...input.fallbackModels];
+  // VULN-05: Use validated labels from the allowlist — never raw user strings
+  const userInstruction = [
+    `Transform the reference image using the full system configuration.`,
+    `Output format: ${resolution.aspectLabel} at ${resolution.width}×${resolution.height}px.`,
+    `Quality tier: ${resolution.qualityLabel}.`,
+    `Honour every aspect of the system instructions to produce a cohesive, high-fidelity result.`,
+  ].join(' ');
 
-  for (const modelId of candidates) {
+  const modelInput: AIModelInput = {
+    systemPrompt:  input.systemPrompt,
+    userInstruction,
+    imageBase64:   input.referenceImageBase64,
+    mimeType:      input.referenceImageMimeType,
+    width:         resolution.width,
+    height:        resolution.height,
+  };
+
+  // FLAW-02 FIX: Explicitly deduplicate — preferred model is never in the fallback list
+  const fallbacksToTry = input.fallbackModels.filter(
+    (m) => m !== input.preferredModel
+  );
+  const modelsToTry = [input.preferredModel, ...fallbacksToTry];
+
+  for (const modelId of modelsToTry) {
+    if (!isModelRegistered(modelId)) {
+      // CONCERN-02: Log unregistered model as a warning (ops visibility)
+      console.warn(`[ModelRouter] No adapter registered for model: ${modelId}. Skipping.`, {
+        preferredModel: input.preferredModel,
+        skippedModel:   modelId,
+      });
+      continue;
+    }
+
     try {
-      // ── Build unified instruction from ALL user inputs ──────────────────────
-      // All four inputs (reference image, aspect ratio, resolution tier, and
-      // system prompt) are bound into a single payload sent as one API call.
-      // Nothing is deferred or treated as a separate step.
-      const ASPECT_LABELS: Record<string, string> = {
-        '1:1':  'square (1:1)',
-        '16:9': 'widescreen landscape (16:9)',
-        '9:16': 'vertical portrait (9:16)',
-        '4:3':  'classic landscape (4:3)',
-        '3:4':  'classic portrait (3:4)',
-        '3:2':  'standard landscape (3:2)',
-        '2:3':  'portrait (2:3)',
-        '21:9': 'cinematic ultrawide (21:9)',
-        '4:5':  'social portrait (4:5)',
-      };
-      const QUALITY_LABELS: Record<string, string> = {
-        '1K': 'Standard',
-        '2K': 'High',
-        '4K': 'Ultra (Pro)',
-      };
-      const aspectLabel  = ASPECT_LABELS[input.aspectRatio]  ?? input.aspectRatio;
-      const qualityLabel = QUALITY_LABELS[input.resolution]  ?? input.resolution;
+      const client = getModelClient(modelId);
+      const result = await client.generate(modelInput);
 
-      const payload: GoogleClientInput = {
-        internalModelId: modelId,
-        systemPrompt: input.systemPrompt,
-        userInstruction: [
-          `Transform the reference image using the full system configuration.`,
-          `Output format: ${aspectLabel} at ${dims.w}×${dims.h}px.`,
-          `Quality tier: ${qualityLabel}.`,
-          `Honour every aspect of the system instructions to produce a cohesive, high-fidelity result.`,
-        ].join(' '),
-        referenceImageBase64: input.referenceImageBase64,
-        referenceImageMimeType: input.referenceImageMimeType,
-        width: dims.w,
-        height: dims.h,
-      };
-
-      if (GOOGLE_MODEL_IDS.has(modelId)) {
-        const result = await callGoogleAI(payload);
-        return { ...result, modelUsed: modelId };
+      // CONCERN-02: Log successful fallback so ops team knows when it triggers
+      if (modelId !== input.preferredModel) {
+        console.warn('[ModelRouter] Fallback model succeeded', {
+          preferredModel: input.preferredModel,
+          fallbackModel:  modelId,
+          reason:         'preferred model failed',
+        });
       }
 
-      // Add other provider clients here as they are integrated:
-      // if (FLUX_MODEL_IDS.has(modelId)) { ... }
-      // if (IDEOGRAM_MODEL_IDS.has(modelId)) { ... }
-      // if (DALLE_MODEL_IDS.has(modelId)) { ... }
-
-      console.warn(`[ModelRouter] No client registered for model: ${modelId}. Trying fallback.`);
+      return result;
     } catch (err) {
-      console.error(`[ModelRouter] ${modelId} failed:`, err);
-      // Continue to next fallback candidate
+      const msg = err instanceof Error ? err.message : String(err);
+
+      // CONCERN-02: Structured fallback event log
+      console.error('[ModelRouter] Model failed — trying next fallback', {
+        failedModel:    modelId,
+        preferredModel: input.preferredModel,
+        reason:         msg,
+      });
     }
   }
 

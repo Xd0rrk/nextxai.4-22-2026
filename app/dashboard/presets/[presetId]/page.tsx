@@ -136,7 +136,7 @@ function PresetNotFound({ presetId }: { presetId: string }) {
       >
         <ImageIcon className="w-8 h-8 text-white/20" />
       </motion.div>
-      <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} delay={0.1} className="text-2xl font-display font-medium text-white mb-2 relative z-10">
+      <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-2xl font-display font-medium text-white mb-2 relative z-10">
         Workspace Offline
       </motion.h1>
       <p className="text-white/40 text-sm mb-8 max-w-xs relative z-10">
@@ -480,7 +480,8 @@ export default function PresetFlowchartPage() {
         preset_id: preset.id, 
         image_url: uploadedImage, 
         quality: selectedQuality, 
-        aspect_ratio: selectedAspect 
+        aspect_ratio: selectedAspect,
+        idempotency_key: crypto.randomUUID()
       };
       const res = await authFetch('/api/generate', {
         method: 'POST', body: JSON.stringify(payload),
